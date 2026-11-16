@@ -159,10 +159,11 @@ def chat(base: str, key: str, messages: list, max_tokens: int, think: bool = Fal
                 for ch in j.get("choices") or []:
                     dl = ch.get("delta") or {}
                     piece = (dl.get("content") or "") + (dl.get("reasoning_content") or "")
-                    # a turn answered with a tool call alone streams only tool_calls deltas: that is an answer too
-                    if piece or dl.get("tool_calls"):
-                        if first is None:
-                            first = time.perf_counter() - t0
+                    # the first token is the first non-empty delta of any kind: a turn answered with a tool call alone
+                    # streams only tool_calls deltas, and that is an answer too
+                    if first is None and (piece or dl.get("tool_calls")):
+                        first = time.perf_counter() - t0
+                    if piece:                   # text only, so generated_tokens never falls back to tool-call chunks
                         pieces += 1
                         text.append(dl.get("content") or "")
                 if j.get("usage"):

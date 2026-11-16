@@ -176,6 +176,16 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(len(turns), B.AGENT_TURNS + 1)
         self.assertTrue(all(t["ok"] and t["ttft_s"] is not None for t in turns))
 
+    def test_tool_call_chunks_are_not_counted_as_text(self):
+        # The first token comes from the tool_calls delta, but pieces counts text only, so generated_tokens is the
+        # engine's usage and never the number of tool-call chunks.
+        self.srv.tool_calls = True
+        tools = [{"type": "function", "function": {"name": "read_file", "parameters": {"type": "object"}}}]
+        r = B.chat(self.srv.base, "", [{"role": "user", "content": "read src/main.py"}], 64, tools=tools)
+        self.assertIsNotNone(r["first"])
+        self.assertEqual((r["pieces"], r["text"]), (0, ""))
+        self.assertEqual(B.digest(r)["ok"], True)
+
     def test_failures_are_reported_not_hidden(self):
         self.srv.fail_after = 3                  # warm-up and calibration succeed, then every request fails
         out = self.suite(runs=1).run()
